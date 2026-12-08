@@ -1,0 +1,76 @@
+name: Build sing-box SRS
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 4 * * *"
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-srs.yml
+      - scripts/build-srs.mjs
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-srs
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SING_BOX_VERSION: "1.14.8"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Read synced upstream revision
+        id: upstream
+        run: |
+          rev=$(jq -er '.commit | select(test("^[0-9a-f]{40}$"))' sync-source.json)
+          echo "ref=$rev" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: Aethersailor/Custom_OpenClash_Rules
+          ref: ${{ steps.upstream.outputs.ref }}
+          path: .upstream
+          persist-credentials: false
+          sparse-checkout: rule
+      - name: Install official sing-box
+        run: |
+          asset="sing-box-$SING_BOX_VERSION-linux-amd64"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/SagerNet/sing-box/releases/download/v$SING_BOX_VERSION/$asset.tar.gz" \
+            -o "$RUNNER_TEMP/sing-box.tar.gz"
+          tar -xzf "$RUNNER_TEMP/sing-box.tar.gz" -C "$RUNNER_TEMP" "$asset/sing-box"
+          echo "$RUNNER_TEMP/$asset" >> "$GITHUB_PATH"
+      - name: Compile and check providers
+        run: node scripts/build-srs.mjs .upstream "$RUNNER_TEMP/srs"
+      - name: Publish to sing-box-rules
+        run: |
+          set -euo pipefail
+          branch=sing-box-rules
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch"; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git switch -c "$branch" FETCH_HEAD
+          elif [[ $? -eq 2 ]]; then
+            git switch --orphan "$branch"
+          else
+            exit 1
+          fi
+          mkdir -p srs
+          rsync -a --delete "$RUNNER_TEMP/srs/" srs/
+          git add -- srs
+          if git diff --cached --quiet; then
+            echo "Rule sets are up to date."
+            exit 0
+          fi
+          git commit -m 'Build sing-box SRS rule sets'
+          git push origin "HEAD:refs/heads/$branch"
