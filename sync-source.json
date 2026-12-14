@@ -1,7 +1,7 @@
 {
   "repository": "Aethersailor/Custom_OpenClash_Rules",
   "branch": "main",
-  "commit": "5e17d18081f1f266638b2b6434ca2db76be6c6ea",
+  "commit": "582840926ac2b039986dca22aee7f7bcf5d3ee5c",
   "templates": [
     "Custom_Clash.ini",
     "Custom_Clash_Fallback.ini",
