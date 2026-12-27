@@ -31,10 +31,12 @@ dns:
 `;
 
 const mobileTargets = new Map([
-  ['💬 即时通讯', '💬 即时通讯'], ['🌐 社交媒体', '💬 即时通讯'],
+  ['💬 即时通讯', '💬 即时通讯'], ['🌐 社交媒体', '🌐 社交媒体'],
+  ['📨 Telegram', '💬 即时通讯'], ['🎧 Discord', '💬 即时通讯'],
+  ['🎶 TikTok', '🌐 社交媒体'],
   ['🤖 ChatGPT', '🤖 AI服务'], ['🤖 AI服务', '🤖 AI服务'],
   ['📹 YouTube', '🎬 流媒体'], ['🎥 AppleTV+', '🎬 流媒体'],
-  ['🎶 TikTok', '🎬 流媒体'], ['🎥 Netflix', '🎬 流媒体'],
+  ['🎥 Netflix', '🎬 流媒体'],
   ['🎥 DisneyPlus', '🎬 流媒体'], ['🎥 HBO', '🎬 流媒体'],
   ['🎥 PrimeVideo', '🎬 流媒体'], ['🎥 Emby', '🎬 流媒体'],
   ['🎻 Spotify', '🎬 流媒体'], ['📺 Bahamut', '🎬 流媒体'],
@@ -74,7 +76,7 @@ export function buildClientTemplate(upstream, client) {
     selected = [
       ['custom_proxy_group=🚀 手动选择', 'select', '[]♻️ 自动选择', ...regionRefs, '.*'].join('`'),
       ['custom_proxy_group=♻️ 自动选择', 'url-test', '.*', 'https://www.gstatic.com/generate_204', '1800,,100'].join('`'),
-      ...['💬 即时通讯', '🤖 AI服务', '🎬 流媒体', '🇬 谷歌服务'].map(name =>
+      ...['💬 即时通讯', '🌐 社交媒体', '🤖 AI服务', '🎬 流媒体', '🇬 谷歌服务'].map(name =>
         ['custom_proxy_group=' + name, 'select', ...choices].join('`')),
       ['custom_proxy_group=🍎 苹果服务', 'select', '[]🎯 全球直连', ...choices].join('`'),
       ['custom_proxy_group=🐟 漏网之鱼', 'select', ...choices, '[]🎯 全球直连'].join('`'),
