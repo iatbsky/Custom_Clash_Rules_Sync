@@ -157,7 +157,9 @@ test('actual client templates have valid policies and isolated game nodes', asyn
         if (field.startsWith('[]')) {
           assert.ok(policies.has(field.slice(2)), field);
         } else {
-          const regex = new RegExp(field);
+          // Upstream selectors use PCRE-style (?i); JavaScript requires a flag.
+          // For these uppercase V3/V4 test cases, a global i flag is equivalent.
+          const regex = new RegExp(field.replaceAll('(?i)', ''), field.includes('(?i)') ? 'i' : '');
           if (['custom_proxy_group=🎮 游戏加速', 'custom_proxy_group=🚀 手动选择'].includes(fields[0])) {
             assert.ok(regex.test('香港 HK V3'));
             assert.ok(regex.test('香港 HK V4'));
@@ -175,6 +177,36 @@ test('actual client templates have valid policies and isolated game nodes', asyn
       assert.ok(steam.includes('[]🎮 游戏加速'));
     }
   }
+});
+
+
+test('FlClash separates social media, messaging and streaming without adding health checks', async () => {
+  const upstream = await readFile(new URL('../cfg/Custom_Clash.ini', import.meta.url), 'utf8');
+  const mobile = customize(buildClientTemplate(upstream, 'FlClash'));
+  const desktop = customize(buildClientTemplate(upstream, 'Clash_Verge_Rev'));
+  const rules = mobile.split('\n').filter(line => line.startsWith('ruleset='));
+  const groups = mobile.split('\n').filter(line => line.startsWith('custom_proxy_group='));
+  const policy = (kind, rule) => rules.find(line => line.endsWith(',' + kind + ',' + rule))?.split(',')[0];
+  for (const rule of ['category-communication']) {
+    assert.equal(policy('[]GEOSITE', rule), 'ruleset=💬 即时通讯');
+  }
+  for (const rule of ['category-social-media-!cn', 'tiktok']) {
+    assert.equal(policy('[]GEOSITE', rule), 'ruleset=🌐 社交媒体');
+  }
+  for (const rule of ['twitter', 'facebook']) {
+    assert.equal(policy('[]GEOIP', rule + ',no-resolve'), 'ruleset=🌐 社交媒体');
+  }
+  assert.equal(policy('[]GEOIP', 'telegram,no-resolve'), 'ruleset=💬 即时通讯');
+  for (const rule of ['youtube', 'netflix', 'category-entertainment']) {
+    assert.equal(policy('[]GEOSITE', rule), 'ruleset=🎬 流媒体');
+  }
+  const group = name => groups.find(line => line.startsWith('custom_proxy_group=' + name + '`'))?.split('`').slice(1);
+  assert.deepEqual(group('🌐 社交媒体'), group('💬 即时通讯'));
+  assert.equal(group('🌐 社交媒体')[0], 'select');
+  assert.ok(desktop.includes('ruleset=🎶 TikTok,[]GEOSITE,tiktok'));
+  assert.ok(desktop.includes('ruleset=🌐 社交媒体,[]GEOSITE,category-social-media-!cn'));
+  assert.deepEqual(rules.map(line => line.slice(line.indexOf(','))),
+    desktop.split('\n').filter(line => line.startsWith('ruleset=')).map(line => line.slice(line.indexOf(','))));
 });
 
 test('invalid or empty upstream does not replace existing templates', async () => {
